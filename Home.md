@@ -1,6 +1,16 @@
-SSH Tunnel Manager keeps persistent SSH tunnels connected from inside the Open Integration Engine, so a channel can reach a vendor over an SSH tunnel without running a separate `ssh` process under systemd or an NT service. You manage every tunnel from the Administrator, and the engine keeps them up.
+SSH Tunnel Manager gives the Open Integration Engine secure, self-healing SSH tunnels that it manages and keeps connected on its own, with no separate `ssh` process under systemd or an NT service. A tunnel forwards a TCP port over SSH, so the engine can reach almost anything that speaks TCP, or be reached from almost anywhere, across network, firewall, and NAT boundaries. You manage every tunnel from the Administrator, and the engine keeps them up.
 
 ![The status board](https://raw.githubusercontent.com/wiki/diridium-com/oie-ssh-tunnel-manager/images/1.png)
+
+## Common uses
+
+Because a tunnel is just port forwarding over SSH, the range is wide:
+
+- Reach a **database** (MySQL, Postgres, SQL Server, Oracle) that only listens on a private network or inside a cloud VPC.
+- Reach an **HL7/MLLP endpoint, a REST or FHIR API, an SMTP or LDAP server**, or any other TCP service that sits behind a bastion or jump host.
+- **Encrypt an otherwise-plaintext link** such as MLLP or plain TCP by carrying it inside SSH, a lightweight alternative to a site-to-site VPN or IPSec.
+- Let a **vendor or partner push into one of your channel listeners** through a reverse forward, without opening an inbound firewall port to them.
+- Connect a **cloud-hosted engine to on-prem systems**, or an on-prem engine to cloud services, over a single authenticated SSH connection.
 
 ## What it does
 
