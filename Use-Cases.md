@@ -14,8 +14,8 @@ Local forward (-L)
 
 Reverse forward (-R)
 
-  engine host                                      SSH server         partner network
-  channel TCP Listener ◄── 127.0.0.1:6662 ◄══SSH══ 0.0.0.0:6662 ◄──── partner app
+  engine host                                      SSH server             partner network
+  channel TCP Listener ◄── 127.0.0.1:6662 ◄══SSH══ 10.20.30.40:6662 ◄──── partner app
 ```
 
 The engine dials outbound in both directions. A reverse forward does not require an inbound firewall opening on the engine host, which is usually the reason it gets approved.
@@ -28,9 +28,20 @@ The two directions want opposite defaults, and the plugin's own diagnostics refl
 
 On a **local** forward, `127.0.0.1` is almost always right. The consumer is a channel inside the same engine, so binding anything wider exposes the forwarded port to every host on the engine's network for no benefit. Test Connection raises a warning when a local forward binds a non-loopback address.
 
-On a **reverse** forward, loopback is usually wrong. The SSH server is typically a bastion or appliance, and the application that needs the port runs somewhere else on the network, so a loopback bind is reachable by nothing. Bind the address on the segment the consumer lives on, or `0.0.0.0` when the appliance only has the one. There is no warning for this, by design. Note that the plugin defaults a newly added forward to `127.0.0.1` regardless of direction, so a reverse forward is one of the few places you should expect to change that default rather than accept it.
+On a **reverse** forward, loopback is usually wrong. The SSH server is typically a bastion or appliance, and the application that needs the port runs somewhere else on the network, so a loopback bind is reachable by nothing. Bind the SSH server's actual address on the segment the consumer lives on. There is no warning for this, by design. Note that the plugin defaults a newly added forward to `127.0.0.1` regardless of direction, so a reverse forward is one of the few places you should expect to change that default rather than accept it.
 
-Either way, a non-loopback remote bind depends on `GatewayPorts` in the SSH server's `sshd_config`, covered under case 8 below.
+Reach for `0.0.0.0` only if you have a specific reason. A named address is self-documenting, since the tunnel config then records which segment the forward serves instead of leaving you to go read the appliance's interface list. It also fails visibly: if the address is not present on the server, sshd refuses the forward and Test Connection reports it, where a wildcard bind quietly succeeds no matter how many networks it lands on.
+
+## GatewayPorts on the SSH server
+
+Any non-loopback remote bind depends on `GatewayPorts` in the SSH server's `sshd_config`, and the three values are not a permissive-to-restrictive scale. Per `sshd_config(5)`, the argument may be `no` to *force* forwardings to the local host only, `yes` to *force* them to the wildcard address, or `clientspecified` to let the client choose the address.
+
+**Use `clientspecified`.** It is the only value that honors the address you configured. The other two override it silently in opposite directions:
+
+- `no`, the default, narrows your bind to loopback. The forward tests clean and no traffic ever arrives.
+- `yes` widens it to every interface on the server. The forward works, and the exposure is larger than the tunnel config says.
+
+Test Connection cannot catch either one. Its "server granted remote listen" message echoes the address you requested, not the address sshd bound, and there is nothing better available: the SSH protocol's reply to a forward request carries only a port, and only when the client asked for port 0. So this is a question to settle with whoever administers the SSH server, before you configure the tunnel.
 
 # You run the SSH server
 
@@ -64,7 +75,7 @@ The engine sits in a segment that accepts no inbound connections, so you cannot 
 
 Reverse forward binding the SSH server's management-segment address on 8443 to `127.0.0.1:8443` on the engine host. Administrators connect to the SSH server on that port.
 
-Bind a specific address rather than `0.0.0.0` if the SSH server has interfaces on more than one segment. Publishing an engine administration console is exactly as sensitive as it sounds, and `0.0.0.0` publishes it to every network the appliance can see, which is usually more than you meant. This is the case where `GatewayPorts clientspecified` earns its keep over `GatewayPorts yes`.
+Bind the management-segment address specifically, as with any reverse forward, and be aware that this is the case where getting it wrong costs the most. Publishing an engine administration console is exactly as sensitive as it sounds, and a server running `GatewayPorts yes` will widen your bind to every network the appliance can see no matter what address you configure.
 
 Note the bootstrapping problem too: you need the Administrator to create the tunnel in the first place, so configure it before the engine moves into the restricted segment, or set it up from the engine host itself.
 
@@ -86,11 +97,11 @@ This is what gets used while a VPN request works its way through two organizatio
 
 The vendor needs to send you messages, and you would rather not open an inbound firewall port for them. A reverse forward inverts it: the engine dials out to their SSH server, which listens on a port there and carries connections back to your channel's TCP Listener.
 
-Reverse forward binding `0.0.0.0:6662` on the vendor's SSH server to `127.0.0.1:6662` on the engine host. Your perimeter stays closed inbound.
+Reverse forward binding the vendor SSH server's own address, say `10.20.30.40:6662`, to `127.0.0.1:6662` on the engine host. Your perimeter stays closed inbound.
 
-**Confirm `GatewayPorts` before you promise anyone a date.** It is a prerequisite on the SSH server, not a detail. `sshd_config` defaults to `GatewayPorts no`, which permits only a loopback bind, and the connecting application almost never runs on the SSH server itself. The setting has to be `yes`, or `clientspecified` if you want the tunnel to choose which address it binds.
+**Settle `GatewayPorts` with the vendor before you promise anyone a date.** It is a prerequisite on their server, not a detail, and it is the one part of this design you do not control. The default of `no` permits only a loopback bind, and their application almost certainly does not run on the SSH server itself. You need `clientspecified`, for the reasons in the section above.
 
-The failure mode is quiet, which is what makes it worth checking first. With the default, OpenSSH does not refuse a non-loopback bind request, it binds loopback instead and reports success. Test Connection will report the remote listen as granted, and the vendor's application still cannot connect. If a reverse forward tests clean and no traffic ever arrives, check `GatewayPorts` before anything else.
+This is worth raising early because the failure is quiet. Test Connection will report the remote listen as granted either way, so a tunnel that looks healthy and passes every diagnostic can still receive nothing at all. If a reverse forward tests clean and no traffic ever arrives, `GatewayPorts` is the first thing to ask about.
 
 Separately, a vendor's `sshd_config` may restrict forwarding with `AllowTcpForwarding` or `PermitOpen`. Test Connection names both when a forward cannot be opened.
 
