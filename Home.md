@@ -12,6 +12,8 @@ Because a tunnel is just port forwarding over SSH, the range is wide:
 - Let a **vendor or partner push into one of your channel listeners** through a reverse forward, without opening an inbound firewall port to them.
 - Connect a **cloud-hosted engine to on-prem systems**, or an on-prem engine to cloud services, over a single authenticated SSH connection.
 
+See [Use Cases](Use-Cases) for ten worked examples, grouped by whether you or a vendor runs the SSH server, with the configuration and the gotcha for each.
+
 ## What it does
 
 - Maintains **local (`-L`) and reverse (`-R`) port forwards** for as long as a tunnel is enabled.
@@ -27,6 +29,12 @@ A tunnel is one SSH connection to a server, carrying one or more forwards.
 - A **reverse forward** listens on a port on the SSH server and sends connections back through the tunnel to a destination reachable from the engine, such as a channel's TCP Listener.
 
 Channels are untouched. A tunnel just exposes a forwarded port.
+
+## Where the tunnel runs
+
+The SSH connection is opened by the engine, from the engine host. You manage tunnels from the Administrator, but no traffic passes through the workstation you are sitting at, and closing the Administrator does not affect a running tunnel.
+
+This matters most for local forwards. A forward listening on `127.0.0.1:6661` is listening on the engine host's loopback, so a channel in the engine can connect to it and your workstation cannot. The engine host is also what needs outbound access to the SSH server, which is why Test Connection runs server-side rather than from the Administrator, and why **Key File Path** refers to a path on the engine host's filesystem.
 
 ## Authentication and host keys
 
