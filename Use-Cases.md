@@ -51,6 +51,16 @@ ss -lnt | grep :6662
 
 A `0.0.0.0` where you configured a specific address means `GatewayPorts yes`. Test Connection cannot report this. Its "server granted remote listen" message echoes the address you requested, not the one sshd bound, and the SSH protocol's reply to a forward request carries only a port, and only when the client asked for port 0.
 
+## When the server shuts the engine out for a while
+
+OpenSSH 9.8 and later penalise a client address for failed logins (`PerSourcePenalties`, on by default). Once an address's penalties pass 15 seconds, sshd drops every new connection from it until they run out, up to the server's maximum, 10 minutes by default. The engine is one address, so every tunnel to that server is refused until then, reconnects included. Tunnels already connected stay up and keep carrying traffic.
+
+Testing by hand is what sets it off. A Test Connection with a wrong password counts twice: once for the password, and once for its host-key check, which connects as a user that does not exist. Two failed tests in a row were enough. Fetching the host key counts the same way: four fetches in a row were enough. A saved tunnel with a wrong password, retrying on its own, did not set it off, because its retries are far enough apart for the penalty to run out in between.
+
+A refused tunnel shows only `connection is closed by foreign host`, because that is all the server sends. If it appears right after failed tests, wait for the penalty to run out and try again. On the server, sshd logs `activating ipv4 penalty` and `drop connection ... penalty` for the engine's address. If the engine's address should never be penalised, the server's admin can add it to `PerSourcePenaltyExemptList`.
+
+Measured against OpenSSH 10.3 with its default settings, on Open Integration Engine 4.6.0 with plugin 1.1.0.
+
 # You run the SSH server
 
 You control a bastion, jump host, or edge server, and the engine reaches through it into a network it cannot address directly.
