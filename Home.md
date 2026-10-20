@@ -55,13 +55,14 @@ Each tunnel also keeps a rolling connection-event log.
 
 ## Access control
 
-The plugin ships two role permissions: a **view** permission for seeing tunnels and their status, and a **manage** permission for creating, editing, starting, and stopping them and for revealing stored keys. Assign them per role like any other engine permission.
+The plugin ships two role permissions: a **view** permission for seeing tunnels and their status, and a **manage** permission for creating, editing, deleting, starting, and stopping them, running Test Connection, fetching host keys, verifying keys, and revealing stored keys. Assign them per role like any other engine permission. In the Swing Administrator, a role with view but not manage sees the tunnels and only the Refresh button.
 
 ## Versions
 
 | | |
 |---|---|
-| Plugin | 1.0.0 |
-| Open Integration Engine | 4.6.0 |
-| Java | 17 |
+| Plugin | 1.2.0 |
+| Open Integration Engine | 4.7.0 (for 4.6.0, use [1.1.0](https://github.com/diridium-com/oie-ssh-tunnel-manager/releases/tag/v1.1.0)) |
+| Java | 17 or 21 |
+| Web administrator | An OIE web administrator plus a [Web Support plugin](https://github.com/gibson9583/oie-web-support-plugin/releases) release for OIE 4.7.0 |
 | License | MPL-2.0 |
